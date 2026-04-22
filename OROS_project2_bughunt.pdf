@@ -1,0 +1,47 @@
+Bug #1 – window.onload Being Overwritten
+a. What the code should do vs. what it's doing wrong:
+So basically what I noticed is that the code is trying to run two different functions when the page loads – one to set up the game board and one to add the click listeners to the cards. The problem is that both of them are being assigned to window.onload like a regular variable. Since you can only store one thing in a variable at a time, the second one just replaces the first one completely. So initializeGame() never actually runs and the board never gets created.
+c. Textbook Reference:
+In Chapter 2, Section 2.3 the book talks about the difference between event handlers and event listeners. On page 422-424 it says that when you use an on-property like window.onload you can only have one function attached to it at a time, but addEventListener lets you attach multiple functions to the same event. That really helped me understand why both of my functions weren't running – only the last one assigned would ever fire.
+Fix Explanation:
+I changed both window.onload assignments to window.addEventListener('load', ...) so that both functions actually get called when the page loads. I used addEventListener here instead of an event handler because the whole point is that I need two separate things to happen on the same event, and that's exactly what addEventListener is designed for.
+
+Bug #2 – Click Listener Added Three Times
+a. What the code should do vs. what it's doing wrong:
+Each card should only respond to one click at a time. But in the original code, addEventListener is called three times in a row on every single card. So when you click a card it actually fires the handler multiple times which messes up the flippedCards array and makes the game behave really weird.
+c. Textbook Reference:
+Section 2.3 around pages 418-420 talks about registering event handlers and warns that adding the same listener multiple times to the same element causes unpredictable behavior depending on the browser. Reading that made me realize the triple addEventListener wasn't just ugly code, it was actually breaking the game logic.
+Fix Explanation:
+I just deleted the two duplicate lines and kept one addEventListener per card. One registration, one response per click. I kept using addEventListener instead of onclick because later in the code it's easier to remove listeners by name if I need to, which you can't really do cleanly with the onclick property.
+
+Bug #3 – Event Bubbling Causing Double Triggers
+a. What the code should do vs. what it's doing wrong:
+The container has its own click handler that's supposed to detect clicks on the game area. The problem is that because of how event bubbling works in JavaScript, when you click a card the click event travels up the DOM to the container too. So both the card handler AND the container handler fire every single time you click a card. Also the container was using .onclick while the cards used addEventListener which is inconsistent.
+c. Textbook Reference:
+Pages 425-427 in Section 2.3 explain event propagation and bubbling. The book says events travel up from the target element through its parent elements, and that you can use event.stopPropagation() to stop that from happening. Once I read that I understood exactly why the container was logging on every card click even though I never meant for that to happen.
+Fix Explanation:
+I added event.stopPropagation() inside the card's click handler so the event stops there and doesn't reach the container. I also switched the container from .onclick to addEventListener to keep everything consistent. stopPropagation made the most sense here because I still want the container handler to exist, I just don't want it firing on card clicks.
+
+Bug #4 – No Check for Already-Flipped or Matched Cards
+a. What the code should do vs. what it's doing wrong:
+The click handler had no way of knowing if a card was already flipped or already matched. So you could click the same card twice and the game would think you found a match. You could also click a green matched card and it would get pushed into flippedCards again which totally breaks the game state.
+c. Textbook Reference:
+Pages 421-423 in Section 2.3 talk about defensive event handling and checking the state of an element before acting on it. The book says handlers should validate conditions and return early when those conditions aren't right. That concept applies directly here because the handler needs to check what state the card is in before doing anything.
+Fix Explanation:
+I added an if statement at the top of the handler that returns early if the card already has the flipped or matched class. I also added a lockBoard variable that blocks all clicks while two cards are being compared. This made the most sense as a guard clause because it's clean and stops everything before any state gets changed.
+
+Bug #5 – No Else Clause for Non-Matching Cards
+a. What the code should do vs. what it's doing wrong:
+When two cards don't match they're supposed to flip back face down after a second so the player has to keep trying to find the pairs. In the buggy code there's no else branch, so when cards don't match they just stay face up for the rest of the game. The whole memory challenge is gone because all the cards just pile up showing their symbols.
+c. Textbook Reference:
+Pages 428-429 cover asynchronous event handling and using setTimeout to delay UI changes. The textbook explains that when you want to undo something in the UI after a short pause you schedule it with setTimeout instead of doing it immediately, which keeps the interface responsive in between. That's exactly the pattern I needed for flipping the cards back.
+Fix Explanation:
+I added an else block that uses setTimeout with a 1000ms delay to remove the flipped class and clear the card text. I also set lockBoard to true before the timeout and false after so the player can't click other cards while they're waiting for the non-match animation to finish.
+
+Bug #6 – checkWin Never Gets Called
+a. What the code should do vs. what it's doing wrong:
+The checkWin function exists in the code but it's literally never called anywhere. So even when a player matches all 8 pairs nothing happens, the game just sits there. On top of that the function only had a console.log which the player would never see anyway, so there was no real win condition at all.
+c. Textbook Reference:
+Pages 430-431 in Section 2.3 talk about event-driven state management and the idea that every state transition in a game or app needs to be explicitly triggered by a handler. Winning is a state transition and the book makes clear that if you don't call the code that handles it, it never happens. It also mentions that console.log is not the right tool for user-facing feedback.
+Fix Explanation:
+I called checkWin() inside the match branch of the handler right after updating the score. Inside the function I changed it so it shows a visible win message on the page instead of just logging to the console, and sets lockBoard to true so no more clicks are processed after the game is over. It didn't need its own event listener because it's just logic that runs in response to the existing match event.
